@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { startMockHost } from "../scripts/mock_host.mjs";
+import { generateQrPngBuffer } from "./qr_test_helper.mjs";
 
 const LIVE_HOST_URL = "https://vietkien.tailccfb79.ts.net:7443";
 
@@ -264,5 +265,145 @@ test.describe("TailRemote v2.3.0 Host Compatibility & Auth/Session Flow", () => 
     expect(modes.length).toBeGreaterThan(0);
     expect(typeof modes[0].width).toBe("number");
     expect(typeof modes[0].height).toBe("number");
+  });
+
+  test("scans Direct LAN QR PNG via Rust WASM, auto-authenticates ?token=, and connects", async ({
+    page,
+  }) => {
+    await fetch(`${mockHost.baseUrl}/__mock/state`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requireAuth: true, passcode: "qr_secret_123" }),
+    });
+
+    await page.goto(`${mockHost.baseUrl}/?stage=1`);
+    await page.waitForFunction(() => window.__tailremote?.getState().wasmLoaded === true);
+
+    await page.getByTestId("host-settings-btn").click();
+    await expect(page.getByTestId("connection-panel")).toBeVisible();
+    await page.getByTestId("host-url-input").fill("");
+
+    const qrPng = generateQrPngBuffer(`${mockHost.baseUrl}/?token=qr_secret_123`);
+    await page.getByTestId("qr-file-input").setInputFiles({
+      name: "tailremote-direct-qr.png",
+      mimeType: "image/png",
+      buffer: qrPng,
+    });
+
+    await expect(page.getByTestId("host-url-input")).toHaveValue(mockHost.baseUrl);
+    await expect(page.getByTestId("connection-panel")).toBeHidden();
+    await expect(page.getByTestId("conn-badge")).toHaveAttribute("data-state", "connected");
+    await expect(page.getByTestId("host-sessions-info")).toContainText("VietKien-Mock");
+
+    const reqRes = await fetch(`${mockHost.baseUrl}/__mock/requests`);
+    const reqJson = await reqRes.json();
+    const authCall = reqJson.requests.find((r) => r.method === "POST" && r.path === "/api/auth");
+    expect(authCall).toBeTruthy();
+    expect(authCall.body.token).toBe("qr_secret_123");
+    const offerCall = reqJson.requests.find((r) => r.method === "POST" && r.path === "/api/offer");
+    expect(offerCall).toBeTruthy();
+    expect(offerCall.body.sdp).toContain("stereo=1");
+  });
+
+  test("retires superseded session via DELETE /api/sessions/{id} on overlapping connect() calls", async ({
+    page,
+  }) => {
+    let offerIndex = 0;
+    await page.route("**/api/offer", async (route) => {
+      offerIndex += 1;
+      if (offerIndex === 1) {
+        // Trigger second connect() strictly while Attempt 1's /api/offer is in-flight
+        void page.evaluate(() => {
+          void window.__tailremote.app.connect();
+        });
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await route.continue();
+    });
+
+    await page.goto(`${mockHost.baseUrl}/?stage=1`);
+    await page.waitForFunction(() => window.__tailremote?.getState().wasmLoaded === true);
+
+    await page.getByTestId("host-settings-btn").click();
+    await page.getByTestId("host-url-input").fill(mockHost.baseUrl);
+
+    await page.evaluate(() => {
+      window.__tailremote.app.transport.setBaseUrl(window.location.origin);
+      return window.__tailremote.app.connect();
+    });
+
+    await expect(page.getByTestId("connection-panel")).toBeHidden();
+    await expect(page.getByTestId("conn-badge")).toHaveAttribute("data-state", "connected");
+    await expect(page.getByTestId("connection-notice")).toBeHidden();
+
+    await expect
+      .poll(async () => {
+        const res = await fetch(`${mockHost.baseUrl}/__mock/requests`);
+        const json = await res.json();
+        return {
+          deletes: json.requests.filter(
+            (r) => r.method === "DELETE" && r.path.startsWith("/api/sessions/")
+          ).length,
+          active: json.sessions.length,
+        };
+      })
+      .toEqual({ deletes: 1, active: 1 });
+  });
+
+  test("recovers from first setRemoteDescription InvalidStateError via DELETE + H264/no-audio retry", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const origSetRemote = RTCPeerConnection.prototype.setRemoteDescription;
+      let calls = 0;
+      RTCPeerConnection.prototype.setRemoteDescription = async function (...args) {
+        calls += 1;
+        if (calls === 1) {
+          throw new DOMException("The object is in an invalid state.", "InvalidStateError");
+        }
+        return origSetRemote.apply(this, args);
+      };
+    });
+
+    await page.goto(`${mockHost.baseUrl}/?stage=1`);
+    await page.waitForFunction(() => window.__tailremote?.getState().wasmLoaded === true);
+
+    await page.getByTestId("host-settings-btn").click();
+    await page.getByTestId("host-url-input").fill(mockHost.baseUrl);
+    await page.getByTestId("connect-submit").click();
+
+    await expect(page.getByTestId("connection-panel")).toBeHidden();
+    await expect(page.getByTestId("conn-badge")).toHaveAttribute("data-state", "connected");
+
+    const reqRes = await fetch(`${mockHost.baseUrl}/__mock/requests`);
+    const reqJson = await reqRes.json();
+    const offers = reqJson.requests.filter((r) => r.method === "POST" && r.path === "/api/offer");
+    const deletes = reqJson.requests.filter(
+      (r) => r.method === "DELETE" && r.path.startsWith("/api/sessions/")
+    );
+    expect(offers.length).toBe(2);
+    expect(offers[0].body.audio).toBe(true);
+    expect(offers[1].body.audio).toBe(false);
+    expect(offers[1].body.codec).toBe("H264");
+    expect(deletes.length).toBeGreaterThanOrEqual(1);
+    expect(reqJson.sessions.length).toBe(1);
+  });
+
+  test("renders active host session count in host-sessions-info badge", async ({ page }) => {
+    await page.goto(`${mockHost.baseUrl}/?stage=1`);
+    await page.waitForFunction(() => window.__tailremote?.getState().wasmLoaded === true);
+
+    await page.getByTestId("host-settings-btn").click();
+    await page.evaluate(() => {
+      window.__tailremote.setMockHostStatus({
+        name: "VietKien",
+        connections: 2,
+        displays: [{ id: "DISPLAY1", primary: true }],
+      });
+    });
+
+    await expect(page.getByTestId("host-sessions-info")).toBeVisible();
+    await expect(page.getByTestId("host-sessions-info")).toContainText("VietKien");
+    await expect(page.getByTestId("host-sessions-info")).toContainText("2");
   });
 });

@@ -635,3 +635,15 @@ pub fn channel_name(channel: &str) -> String {
         _ => TargetChannel::Input.as_str().to_string(),
     }
 }
+
+#[wasm_bindgen]
+pub fn wasm_parse_host_target(raw: &str) -> Result<JsValue, JsValue> {
+    let parsed = tailremote_core::parse_tailremote_qr_payload(raw)
+        .map_err(|e| JsValue::from_str(&e))?;
+    serde_wasm_bindgen::to_value(&parsed).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn wasm_decode_qr_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Option<String>, JsValue> {
+    tailremote_core::decode_qr_rgba(width, height, rgba).map_err(|e| JsValue::from_str(&e))
+}

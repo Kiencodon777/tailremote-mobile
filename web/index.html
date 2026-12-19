@@ -243,11 +243,45 @@
           <input
             id="hostUrlInput"
             data-testid="host-url-input"
-            type="url"
+            type="text"
             inputmode="url"
             autocomplete="url"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
             placeholder="https://vietkien.tailccfb79.ts.net:7443 or http://192.168.1.2:7444"
           />
+          <div class="qrActionRow">
+            <button
+              type="button"
+              id="scanQrBtn"
+              class="ghostBtn qrBtn"
+              data-testid="scan-qr-btn"
+            >
+              <svg class="qrIcon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"></path>
+              </svg>
+              <span>Quét QR</span>
+            </button>
+            <button
+              type="button"
+              id="pickQrImageBtn"
+              class="ghostBtn qrBtn"
+              data-testid="pick-qr-image-btn"
+            >
+              <span>Ảnh QR</span>
+            </button>
+            <input
+              id="qrFileInput"
+              data-testid="qr-file-input"
+              type="file"
+              accept="image/*"
+              hidden
+            />
+          </div>
           <div class="connectRow">
             <button type="submit" id="connectBtn" class="primaryBtn" data-testid="connect-submit">
               Connect
@@ -262,6 +296,8 @@
             </button>
           </div>
         </form>
+
+        <div id="hostSessionsInfo" class="hostSessionsInfo" data-testid="host-sessions-info" hidden></div>
 
         <form id="authForm" class="authForm" data-testid="auth-form" hidden>
           <label class="fieldLabel" for="authTokenInput">Direct LAN Passcode</label>
@@ -302,6 +338,46 @@
         </div>
 
         <div id="connectionNotice" class="noticeBox" data-testid="connection-notice" hidden></div>
+      </div>
+    </section>
+
+    <section
+      id="qrScannerModal"
+      data-testid="qr-scanner-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quét mã QR TailRemote"
+      hidden
+    >
+      <div class="qrScannerCard">
+        <div class="qrScannerHeader">
+          <h2>Quét mã QR TailRemote</h2>
+          <button
+            type="button"
+            id="qrCloseBtn"
+            class="ghostBtn qrCloseBtn"
+            data-testid="qr-close-btn"
+          >
+            Đóng
+          </button>
+        </div>
+        <div class="qrViewport">
+          <video id="qrPreviewVideo" autoplay muted playsinline></video>
+          <div class="qrReticle" aria-hidden="true"></div>
+        </div>
+        <p id="qrScannerStatus" class="qrScannerStatus" data-testid="qr-scanner-status">
+          Đưa camera vào mã QR trên ứng dụng TailRemote PC
+        </p>
+        <div class="connectRow">
+          <button
+            type="button"
+            id="qrModalPickImageBtn"
+            class="primaryBtn"
+            data-testid="qr-modal-pick-image-btn"
+          >
+            Chọn ảnh QR từ thư viện
+          </button>
+        </div>
       </div>
     </section>
   </body>

@@ -88,6 +88,14 @@ jobs:
                   "NSLocalNetworkUsageDescription",
                   "TailRemote Mobile connects to your TailRemote host and WebRTC media stream over your local network or Tailnet.",
               )
+              data.setdefault(
+                  "NSCameraUsageDescription",
+                  "TailRemote Mobile uses the camera to scan your PC's TailRemote QR code for instant connection.",
+              )
+              data.setdefault(
+                  "NSMicrophoneUsageDescription",
+                  "TailRemote Mobile uses the audio session for low-latency WebRTC remote desktop streaming.",
+              )
               ats = data.get("NSAppTransportSecurity")
               if not isinstance(ats, dict):
                   ats = {}

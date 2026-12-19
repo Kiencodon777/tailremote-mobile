@@ -2,4 +2,4 @@
 
 [default]
 description = "Default permissions for the tailremote-haptics plugin"
-permissions = ["allow-trigger-haptic", "allow-set-immersive"]
+permissions = ["allow-trigger-haptic", "allow-set-immersive", "allow-scan-qr"]

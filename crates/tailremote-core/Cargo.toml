@@ -10,3 +10,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true
+rqrr.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+qrcode = { version = "0.14", default-features = false }

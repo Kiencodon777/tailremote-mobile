@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the scan_qr command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-scan-qr",
+          "markdownDescription": "Enables the scan_qr command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the scan_qr command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-scan-qr",
+          "markdownDescription": "Denies the scan_qr command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_immersive command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-immersive",
@@ -319,10 +331,10 @@
           "markdownDescription": "Denies the trigger_haptic command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the tailremote-haptics plugin\n#### This default permission set includes:\n\n- `allow-trigger-haptic`\n- `allow-set-immersive`",
+          "description": "Default permissions for the tailremote-haptics plugin\n#### This default permission set includes:\n\n- `allow-trigger-haptic`\n- `allow-set-immersive`\n- `allow-scan-qr`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the tailremote-haptics plugin\n#### This default permission set includes:\n\n- `allow-trigger-haptic`\n- `allow-set-immersive`"
+          "markdownDescription": "Default permissions for the tailremote-haptics plugin\n#### This default permission set includes:\n\n- `allow-trigger-haptic`\n- `allow-set-immersive`\n- `allow-scan-qr`"
         }
       ]
     }

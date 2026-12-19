@@ -1,4 +1,4 @@
-const CACHE_NAME = "tailremote-mobile-shell-v1";
+const CACHE_NAME = "tailremote-mobile-shell-v2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const SHELL_ASSETS = [
   "./icon.svg",
   "./icons/icon.svg",
   "./app.js",
+  "./codec_rtc.js",
+  "./qr_scanner.js",
   "./transport.js",
   "./wasm_bridge.js",
   "./loupe_overlay.js",

@@ -10,10 +10,12 @@ use reqwest::{Client, Method};
 use serde::Serialize;
 use serde_json::Value;
 use tailremote_core::{
-    compute_phone_virtual_display_request, normalize_nfc, plan_virtual_display_action,
+    compute_phone_virtual_display_request, decode_qr_rgba, normalize_nfc,
+    parse_tailremote_qr_payload, plan_virtual_display_action, ParsedHostTarget,
     VirtualDisplayAction,
 };
 use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_tailremote_haptics::ScanQrResponse;
 use url::Url;
 
 pub struct ProxyState {
@@ -262,6 +264,26 @@ fn core_plan_virtual_display(
     )
 }
 
+/// Launches the native camera QR scanner sheet (iOS AVFoundation) off the async worker thread.
+#[tauri::command]
+async fn scan_qr<R: Runtime>(app: AppHandle<R>) -> Result<ScanQrResponse, String> {
+    tauri::async_runtime::spawn_blocking(move || haptics::scan_qr(&app))
+        .await
+        .map_err(|e| format!("QR scan task failed: {e}"))?
+}
+
+/// Decodes a QR code from an RGBA pixel buffer via `tailremote-core` (`rqrr`).
+#[tauri::command]
+fn core_decode_qr_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<Option<String>, String> {
+    decode_qr_rgba(width, height, &rgba)
+}
+
+/// Parses and validates a TailRemote QR or pasted host URL into origin + optional token/displayId.
+#[tauri::command]
+fn core_parse_host_target(raw: String) -> Result<ParsedHostTarget, String> {
+    parse_tailremote_qr_payload(&raw)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let proxy_state = ProxyState::new().expect("failed to initialize TailRemote HTTP proxy state");
@@ -274,8 +296,11 @@ pub fn run() {
             trigger_haptic,
             set_landscape_immersive,
             set_system_bars,
+            scan_qr,
             core_normalize_nfc,
             core_plan_virtual_display,
+            core_decode_qr_rgba,
+            core_parse_host_target,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TailRemote Mobile");
@@ -343,5 +368,17 @@ mod tests {
             }
             _ => panic!("expected ResizeExisting"),
         }
+    }
+
+    #[test]
+    fn core_qr_helpers_parse_target_and_validate_rgba() {
+        let parsed =
+            core_parse_host_target("http://192.168.1.9:7444/?token=lan_pass_42".to_string())
+                .unwrap();
+        assert_eq!(parsed.base_url, "http://192.168.1.9:7444");
+        assert_eq!(parsed.token.as_deref(), Some("lan_pass_42"));
+
+        let blank = vec![255u8; 32 * 32 * 4];
+        assert_eq!(core_decode_qr_rgba(32, 32, blank).unwrap(), None);
     }
 }

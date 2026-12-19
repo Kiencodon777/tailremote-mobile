@@ -125,10 +125,27 @@ jobs:
               "android.permission.INTERNET",
               "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.VIBRATE",
+              "android.permission.CAMERA",
           ):
               if perm not in existing_perms:
                   node = ET.Element("uses-permission", {attr("name"): perm})
                   root.insert(0, node)
+
+          existing_features = {
+              el.attrib.get(attr("name"))
+              for el in root.findall("uses-feature")
+          }
+          if "android.hardware.camera" not in existing_features:
+              root.insert(
+                  0,
+                  ET.Element(
+                      "uses-feature",
+                      {
+                          attr("name"): "android.hardware.camera",
+                          attr("required"): "false",
+                      },
+                  ),
+              )
 
           app = root.find("application")
           if app is not None:

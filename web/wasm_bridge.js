@@ -499,3 +499,79 @@ export function pointAtFrame(clientX, clientY, frame) {
   const y = Math.max(0, Math.min(1, (clientY - frame.top) / h));
   return { x, y };
 }
+
+export function parseHostTarget(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) {
+    throw new Error("Empty TailRemote host URL");
+  }
+  if (wasmMod && typeof wasmMod.wasm_parse_host_target === "function") {
+    const res = unwrapWasm(wasmMod.wasm_parse_host_target(text));
+    if (res && typeof res.baseUrl === "string") {
+      return {
+        baseUrl: res.baseUrl,
+        token: res.token || null,
+        displayId: res.displayId || null,
+      };
+    }
+  }
+
+  let candidate = text;
+  const httpsPos = text.indexOf("https://");
+  const httpPos = text.indexOf("http://");
+  if (httpsPos >= 0) {
+    candidate = text.slice(httpsPos).split(/\s+/)[0];
+  } else if (httpPos >= 0) {
+    candidate = text.slice(httpPos).split(/\s+/)[0];
+  }
+  candidate = candidate.replace(/^["'<]+|["'>]+$/g, "").trim();
+  if (!candidate) {
+    throw new Error("Empty TailRemote host URL");
+  }
+
+  if (!candidate.includes("://")) {
+    const colon = candidate.indexOf(":");
+    if (colon > 0 && !candidate.startsWith("[")) {
+      const before = candidate.slice(0, colon);
+      const after = candidate.slice(colon + 1).split(/[/?#]/)[0];
+      const looksLikePort = /^\d+$/.test(after);
+      if (!looksLikePort && /^[a-zA-Z0-9+.-]+$/.test(before) && !before.includes(".")) {
+        throw new Error(`Unsupported URL scheme '${before}'`);
+      }
+    }
+  }
+
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)
+    ? candidate
+    : candidate.toLowerCase().includes(".ts.net")
+    ? `https://${candidate}`
+    : `http://${candidate}`;
+
+  const u = new URL(withScheme);
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    throw new Error(`Unsupported URL scheme '${u.protocol.replace(/:$/, "")}'`);
+  }
+  if (!u.hostname || u.origin === "null") {
+    throw new Error("Invalid TailRemote host URL");
+  }
+
+  let token = null;
+  for (const [k, v] of u.searchParams.entries()) {
+    if (k.toLowerCase() === "token" && v.trim()) {
+      token = v.trim();
+      break;
+    }
+  }
+  const segs = u.pathname.split("/").filter(Boolean);
+  const displayId = segs[0] === "display" && segs[1] ? decodeURIComponent(segs[1]) : null;
+  return { baseUrl: u.origin, token, displayId };
+}
+
+export function decodeQrRgba(width, height, rgbaBytes) {
+  if (!wasmMod || typeof wasmMod.wasm_decode_qr_rgba !== "function") {
+    return null;
+  }
+  const arr = rgbaBytes instanceof Uint8Array ? rgbaBytes : new Uint8Array(rgbaBytes);
+  const decoded = wasmMod.wasm_decode_qr_rgba(width >>> 0, height >>> 0, arr);
+  return typeof decoded === "string" && decoded.trim() ? decoded.trim() : null;
+}

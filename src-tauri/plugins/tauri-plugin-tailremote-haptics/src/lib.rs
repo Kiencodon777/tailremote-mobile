@@ -38,6 +38,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             commands::trigger_haptic,
             commands::set_immersive,
+            commands::scan_qr,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

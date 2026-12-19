@@ -9,6 +9,8 @@
  *     CORS/Origin checks fail against TailRemote v2.3.0.
  */
 
+import { parseHostTarget } from "./wasm_bridge.js";
+
 const CLIENT_ID_KEY = "tailremote.clientId";
 const BASE_URL_KEY = "tailremote.baseUrl";
 const CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -40,19 +42,27 @@ async function tauriInvoke(cmd, args = {}) {
   return invokeFn(cmd, args);
 }
 
+export function parseHostInput(raw) {
+  return parseHostTarget(raw);
+}
+
 export function normalizeBaseUrl(raw) {
   const trimmed = String(raw ?? "").trim();
   if (!trimmed) return "";
   try {
-    const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
-      ? trimmed
-      : trimmed.includes(".ts.net")
-      ? `https://${trimmed}`
-      : `http://${trimmed}`;
-    const u = new URL(withScheme);
-    return u.origin;
+    return parseHostTarget(trimmed).baseUrl;
   } catch {
-    return trimmed.replace(/\/+$/, "");
+    try {
+      const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+        ? trimmed
+        : trimmed.includes(".ts.net")
+        ? `https://${trimmed}`
+        : `http://${trimmed}`;
+      const u = new URL(withScheme);
+      return u.origin;
+    } catch {
+      return trimmed.replace(/\/+$/, "");
+    }
   }
 }
 
@@ -128,23 +138,25 @@ export class TransportClient {
     }
   }
 
-  resolveUrl(path) {
+  resolveUrl(path, baseUrlOverride = null) {
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-    if (!this.baseUrl) return normalizedPath;
-    return `${this.baseUrl}${normalizedPath}`;
+    const targetBase = baseUrlOverride !== null ? normalizeBaseUrl(baseUrlOverride) : this.baseUrl;
+    if (!targetBase) return normalizedPath;
+    return `${targetBase}${normalizedPath}`;
   }
 
-  async apiRequest(path, { method = "GET", body, headers = {}, signal } = {}) {
+  async apiRequest(path, { method = "GET", body, headers = {}, signal, baseUrl = null } = {}) {
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    const effectiveBaseUrl = baseUrl !== null ? normalizeBaseUrl(baseUrl) : this.baseUrl;
 
     if (isTauriRuntime()) {
-      if (!this.baseUrl) {
+      if (!effectiveBaseUrl) {
         throw new TransportError("Enter your TailRemote host URL (Tailscale Serve or LAN IP).", {
           code: "missing-host-url",
         });
       }
       const res = await tauriInvoke("api_request", {
-        baseUrl: this.baseUrl,
+        baseUrl: effectiveBaseUrl,
         path: normalizedPath,
         method,
         body: body !== undefined ? JSON.stringify(body) : null,
@@ -177,7 +189,7 @@ export class TransportClient {
       return data;
     }
 
-    const url = this.resolveUrl(normalizedPath);
+    const url = this.resolveUrl(normalizedPath, effectiveBaseUrl || null);
     const reqHeaders = { ...headers };
     if (body !== undefined && !reqHeaders["Content-Type"]) {
       reqHeaders["Content-Type"] = "application/json";
@@ -271,6 +283,36 @@ export class TransportClient {
       // Best-effort on native
     }
   }
+
+  async scanNativeQr() {
+    if (!isTauriRuntime()) {
+      return { supported: false, cancelled: false, text: null };
+    }
+    try {
+      const res = await tauriInvoke("scan_qr");
+      return {
+        supported: Boolean(res?.supported),
+        cancelled: Boolean(res?.cancelled),
+        text: typeof res?.text === "string" && res.text.trim() ? res.text.trim() : null,
+      };
+    } catch {
+      return { supported: false, cancelled: false, text: null };
+    }
+  }
+
+  async decodeQrRgbaNative(width, height, rgbaBytes) {
+    if (!isTauriRuntime()) return null;
+    try {
+      const res = await tauriInvoke("core_decode_qr_rgba", {
+        width,
+        height,
+        rgba: Array.from(rgbaBytes),
+      });
+      return typeof res === "string" && res.trim() ? res.trim() : null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 export function buildOfferPayload({
@@ -282,6 +324,7 @@ export function buildOfferPayload({
   maxBitrateMbps = null,
   codec = "auto",
   preferredCodec = null,
+  hevcLevel = null,
   hdr = false,
   switchDirection = false,
   maxWidth = null,
@@ -298,6 +341,7 @@ export function buildOfferPayload({
   if (maxBitrateMbps) payload.maxBitrateMbps = maxBitrateMbps;
   if (codec && codec !== "auto") payload.codec = codec;
   if (preferredCodec) payload.preferredCodec = preferredCodec;
+  if (hevcLevel) payload.hevcLevel = hevcLevel;
   if (hdr) payload.hdr = true;
   if (switchDirection) payload.switchDirection = true;
   if (maxWidth && maxHeight) {

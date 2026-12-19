@@ -19,7 +19,10 @@ import {
   TransportError,
   buildOfferPayload,
   isTauriRuntime,
+  parseHostInput,
 } from "./transport.js";
+import { prepareLocalOffer, resolveMobileMaxSize } from "./codec_rtc.js";
+import { QrScannerController } from "./qr_scanner.js";
 import { LoupeOverlay } from "./loupe_overlay.js";
 import { QuickDock } from "./quick_dock.js";
 import { ImeBar } from "./ime_bar.js";
@@ -298,6 +301,8 @@ class TailRemoteMobileApp {
     this.inputDc = null;
     this.mouseDc = null;
     this.sessionId = null;
+    this.activeSession = null;
+    this.connectGen = 0;
     this.hostStatus = null;
     this.currentDisplayId = null;
     this.pendingDisplayConfig = null;
@@ -333,6 +338,10 @@ class TailRemoteMobileApp {
     this.connectionModalEl = $("connectionModal");
     this.hostConnectForm = $("hostConnectForm");
     this.hostUrlInput = $("hostUrlInput");
+    this.connectBtn = $("connectBtn");
+    this.scanQrBtn = $("scanQrBtn");
+    this.pickQrImageBtn = $("pickQrImageBtn");
+    this.hostSessionsInfoEl = $("hostSessionsInfo");
     this.closeModalBtn = $("closeModalBtn");
     this.authForm = $("authForm");
     this.authTokenInput = $("authTokenInput");
@@ -341,6 +350,18 @@ class TailRemoteMobileApp {
     this.switchDirectionBtn = $("switchDirectionBtn");
     this.cancelDirectionBtn = $("cancelDirectionBtn");
     this.connectionNoticeEl = $("connectionNotice");
+
+    this.qrScanner = new QrScannerController({
+      transport: this.transport,
+      modalEl: $("qrScannerModal"),
+      videoEl: $("qrPreviewVideo"),
+      statusEl: $("qrScannerStatus"),
+      closeBtnEl: $("qrCloseBtn"),
+      pickImageBtnEl: $("qrModalPickImageBtn"),
+      fileInputEl: $("qrFileInput"),
+      onResult: (rawText) => this.handleScannedQrText(rawText),
+      onError: (msg) => this.showConnectionNotice(msg),
+    });
 
     this.viewport = new ViewportController(this.stageEl, this.videoEl, this.fallbackCanvas);
 
@@ -474,9 +495,40 @@ class TailRemoteMobileApp {
 
     this.hostConnectForm?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const url = this.hostUrlInput?.value || "";
-      this.transport.setBaseUrl(url);
-      void this.connect();
+      const raw = (this.hostUrlInput?.value || "").trim();
+      let pendingToken = null;
+      let preferredDisplayId = null;
+      if (raw) {
+        try {
+          const parsed = parseHostInput(raw);
+          this.transport.setBaseUrl(parsed.baseUrl);
+          if (this.hostUrlInput) this.hostUrlInput.value = parsed.baseUrl;
+          pendingToken = parsed.token;
+          preferredDisplayId = parsed.displayId;
+        } catch (err) {
+          this.showConnectionNotice(
+            err?.message || "Địa chỉ máy chủ TailRemote không hợp lệ."
+          );
+          return;
+        }
+      } else {
+        this.transport.setBaseUrl("");
+      }
+      void this.connect({ pendingToken, preferredDisplayId });
+    });
+
+    this.scanQrBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      void this.qrScanner.open();
+    });
+
+    this.pickQrImageBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.qrScanner.triggerImagePicker();
+    });
+
+    window.addEventListener("pagehide", () => {
+      void this.retireSession(this.activeSession);
     });
 
     this.authForm?.addEventListener("submit", (e) => {
@@ -486,13 +538,17 @@ class TailRemoteMobileApp {
 
     this.switchDirectionBtn?.addEventListener("click", () => {
       if (this.reverseControlBox) this.reverseControlBox.hidden = true;
-      void this.startSession(this.currentDisplayId || "primary", { switchDirection: true }).catch(
-        (err) => {
-          this.setConnState("error", "Offline");
-          this.showConnectionNotice(err?.message || "Could not switch control direction.");
-          this.showStatusBanner(err?.message || "Could not switch control direction.", "error");
-        }
-      );
+      const gen = ++this.connectGen;
+      const displayObj = this.findDisplayById(this.currentDisplayId);
+      void this.startSession(displayObj || this.currentDisplayId || "primary", {
+        gen,
+        switchDirection: true,
+      }).catch((err) => {
+        if (gen !== this.connectGen) return;
+        this.setConnState("error", "Offline");
+        this.showConnectionNotice(err?.message || "Could not switch control direction.");
+        this.showStatusBanner(err?.message || "Could not switch control direction.", "error");
+      });
     });
 
     this.cancelDirectionBtn?.addEventListener("click", () => {
@@ -653,6 +709,59 @@ class TailRemoteMobileApp {
     this.connectionNoticeEl.hidden = !message;
   }
 
+  updateHostSessionsInfo(status) {
+    if (!this.hostSessionsInfoEl) return;
+    if (!status || typeof status !== "object") {
+      this.hostSessionsInfoEl.hidden = true;
+      return;
+    }
+    const hostName = status.name || "TailRemote Host";
+    const count = Number.isFinite(Number(status.connections))
+      ? Number(status.connections)
+      : Array.isArray(status.sessions)
+      ? status.sessions.length
+      : 0;
+    this.hostSessionsInfoEl.textContent = `Máy chủ: ${hostName} · Phiên đang kết nối: ${count}`;
+    this.hostSessionsInfoEl.hidden = false;
+  }
+
+  findDisplayById(displayId) {
+    const displays = Array.isArray(this.hostStatus?.displays) ? this.hostStatus.displays : [];
+    if (displayId) {
+      const exact = displays.find((d) => d.id === displayId);
+      if (exact) return exact;
+    }
+    return displays.find((d) => d.primary ?? d.isPrimary) || displays[0] || null;
+  }
+
+  setConnectingUi(connecting) {
+    if (!this.connectBtn) return;
+    this.connectBtn.disabled = Boolean(connecting);
+    this.connectBtn.textContent = connecting ? "Connecting…" : "Connect";
+  }
+
+  async handleScannedQrText(rawText) {
+    let parsed;
+    try {
+      parsed = parseHostInput(rawText);
+    } catch {
+      this.showConnectionNotice("Mã QR không chứa địa chỉ máy chủ TailRemote hợp lệ.");
+      this.showConnectionModal(true);
+      return;
+    }
+
+    if (this.hostUrlInput) {
+      this.hostUrlInput.value = parsed.baseUrl;
+    }
+    this.transport.setBaseUrl(parsed.baseUrl);
+    void this.transport.triggerHaptic("loupe_activate");
+    this.showConnectionNotice("");
+    await this.connect({
+      pendingToken: parsed.token,
+      preferredDisplayId: parsed.displayId,
+    });
+  }
+
   async tryInitialSameOriginConnect() {
     try {
       await this.connect({ quietOnError: true });
@@ -661,7 +770,14 @@ class TailRemoteMobileApp {
     }
   }
 
-  async connect({ quietOnError = false } = {}) {
+  async connect({ quietOnError = false, pendingToken = null, preferredDisplayId = null } = {}) {
+    const gen = ++this.connectGen;
+    const prev = this.activeSession;
+    this.activeSession = null;
+    this.clearActiveSessionRefs();
+    void this.retireSession(prev);
+
+    this.setConnectingUi(true);
     this.setConnState("connecting", "Connecting");
     this.showConnectionNotice("");
     if (this.authForm) this.authForm.hidden = true;
@@ -669,18 +785,34 @@ class TailRemoteMobileApp {
     if (this.reverseControlBox) this.reverseControlBox.hidden = true;
 
     try {
+      if (pendingToken) {
+        await this.transport.apiRequest("/api/auth", {
+          method: "POST",
+          body: { token: pendingToken },
+        });
+        if (gen !== this.connectGen) return;
+      }
+
       const status = await this.transport.apiRequest("/api/status");
+      if (gen !== this.connectGen) return;
+
       this.hostStatus = status;
-      const defaultDisplay =
-        status?.displays?.find((d) => d.primary ?? d.isPrimary)?.id ||
-        status?.displays?.[0]?.id ||
-        "primary";
-      this.currentDisplayId = defaultDisplay;
-      const started = await this.startSession(defaultDisplay, { switchDirection: false });
+      this.updateHostSessionsInfo(status);
+
+      const selectedDisplay = this.findDisplayById(preferredDisplayId);
+      const defaultDisplayId = selectedDisplay?.id || preferredDisplayId || "primary";
+      this.currentDisplayId = defaultDisplayId;
+
+      const started = await this.startSession(selectedDisplay || defaultDisplayId, {
+        gen,
+        switchDirection: false,
+      });
+      if (gen !== this.connectGen) return;
       if (started !== false) {
         this.showConnectionModal(false);
       }
     } catch (err) {
+      if (gen !== this.connectGen) return;
       if (err instanceof TransportError && err.authRequired) {
         this.setConnState("error", "Auth");
         if (this.authForm) this.authForm.hidden = false;
@@ -696,8 +828,13 @@ class TailRemoteMobileApp {
       }
       this.setConnState("error", "Offline");
       if (!quietOnError) {
-        this.showConnectionNotice(err?.message || "Could not connect to TailRemote host.");
-        this.showStatusBanner(err?.message || "Could not connect to TailRemote host.", "error");
+        const msg = err?.message || "Could not connect to TailRemote host.";
+        this.showConnectionNotice(msg);
+        this.showStatusBanner(msg, "error");
+      }
+    } finally {
+      if (gen === this.connectGen) {
+        this.setConnectingUi(false);
       }
     }
   }
@@ -723,101 +860,272 @@ class TailRemoteMobileApp {
     }
   }
 
-  closePeerConnection() {
-    try {
-      this.inputDc?.close();
-      this.mouseDc?.close();
-      this.pc?.close();
-    } catch {
-      // Ignore cleanup errors
-    }
+  clearActiveSessionRefs() {
     this.inputDc = null;
     this.mouseDc = null;
     this.pc = null;
+    this.sessionId = null;
     this.videoReadySent = false;
   }
 
-  async startSession(displayID, { switchDirection = false } = {}) {
-    this.closePeerConnection();
+  async retireSession(session) {
+    if (!session) return;
+    const alreadyRetired = Boolean(session.retired);
+    session.retired = true;
+
+    if (this.activeSession === session) {
+      this.activeSession = null;
+      this.clearActiveSessionRefs();
+    }
+
+    if (!alreadyRetired) {
+      try {
+        if (session.pc) {
+          session.pc.ontrack = null;
+          session.pc.onconnectionstatechange = null;
+          session.pc.oniceconnectionstatechange = null;
+        }
+        session.inputDc?.close();
+        session.mouseDc?.close();
+        session.pc?.close();
+      } catch {
+        // Ignore WebRTC cleanup errors
+      }
+    }
+
+    const idToDelete = session.id;
+    session.id = null;
+    if (idToDelete) {
+      await this.transport
+        .apiRequest(`/api/sessions/${encodeURIComponent(idToDelete)}`, {
+          method: "DELETE",
+          baseUrl: session.baseUrl,
+        })
+        .catch(() => {});
+    }
+  }
+
+  closePeerConnection() {
+    const current = this.activeSession;
+    this.activeSession = null;
+    this.clearActiveSessionRefs();
+    if (current) {
+      void this.retireSession(current);
+    }
+  }
+
+  resumeSessionVideo(session) {
+    if (!this.videoEl || this.activeSession !== session || session.retired) return;
+    if (this.videoEl.srcObject !== session.remoteStream) {
+      this.videoEl.srcObject = session.remoteStream;
+    }
+    const wantAudio = Boolean(this.soundEnabled && this.userInteracted);
+    this.videoEl.muted = !wantAudio;
+    this.videoEl.play().catch(() => {
+      if (this.activeSession !== session || session.retired || !this.videoEl) return;
+      if (!this.videoEl.muted) {
+        this.videoEl.muted = true;
+        this.videoEl.play().catch(() => {});
+      }
+    });
+  }
+
+  async startSession(
+    displayOrId,
+    {
+      gen = ++this.connectGen,
+      switchDirection = false,
+      audio = true,
+      forceH264 = false,
+      isFallbackRetry = false,
+    } = {}
+  ) {
+    const displayObj =
+      typeof displayOrId === "object" && displayOrId !== null
+        ? displayOrId
+        : this.findDisplayById(displayOrId);
+    const displayID =
+      (typeof displayOrId === "string" && displayOrId) || displayObj?.id || "primary";
+
+    const prev = this.activeSession;
+    this.activeSession = null;
+    this.clearActiveSessionRefs();
+    if (prev) {
+      await this.retireSession(prev);
+    }
+    if (gen !== this.connectGen) return false;
+
     this.setConnState("connecting", "Negotiating");
 
+    let step = "init-pc";
     const pc = new RTCPeerConnection({ iceServers: [] });
+    const session = {
+      id: null,
+      baseUrl: this.transport.baseUrl,
+      pc,
+      inputDc: null,
+      mouseDc: null,
+      remoteStream: new MediaStream(),
+      retired: false,
+      audio: Boolean(audio),
+    };
+    this.activeSession = session;
     this.pc = pc;
 
-    const inputDc = pc.createDataChannel("input");
-    const mouseDc = pc.createDataChannel("mouse", { ordered: false, maxRetransmits: 0 });
-    this.inputDc = inputDc;
-    this.mouseDc = mouseDc;
-
-    inputDc.binaryType = "arraybuffer";
-    mouseDc.binaryType = "arraybuffer";
-
-    inputDc.addEventListener("open", () => {
-      this.setConnState("connected", "Connected");
-      if (this.videoEl && this.videoEl.videoWidth > 0 && !this.videoReadySent) {
-        this.notifyVideoReady();
-      }
-    });
-
-    inputDc.addEventListener("message", (evt) => {
-      this.handleServerMessage(evt.data);
-    });
-
-    pc.addTransceiver("video", { direction: "recvonly" });
-    pc.addTransceiver("audio", { direction: "recvonly" });
-
-    pc.ontrack = (evt) => {
-      if (evt.track.kind === "video" && this.videoEl) {
-        const stream = evt.streams?.[0] || new MediaStream([evt.track]);
-        this.videoEl.srcObject = stream;
-        this.videoEl.play().catch(() => {});
-        setTimeout(() => {
-          if (!this.videoReadySent && this.pc === pc) {
-            this.requestKeyframe();
-          }
-        }, 2500);
-      }
-    };
-
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") {
-        this.setConnState("connected", "Connected");
-      } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-        this.setConnState("error", pc.connectionState);
-      }
-    };
-
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-
-    const payload = buildOfferPayload({
-      sdp: offer.sdp,
-      displayID,
-      fps: 60,
-      audio: true,
-      showCursor: this.touchMode === "trackpad",
-      switchDirection,
-    });
-
     try {
+      step = "create-datachannels";
+      const inputDc = pc.createDataChannel("input");
+      const mouseDc = pc.createDataChannel("mouse", { ordered: false, maxRetransmits: 0 });
+      session.inputDc = inputDc;
+      session.mouseDc = mouseDc;
+      this.inputDc = inputDc;
+      this.mouseDc = mouseDc;
+
+      inputDc.binaryType = "arraybuffer";
+      mouseDc.binaryType = "arraybuffer";
+
+      inputDc.addEventListener("open", () => {
+        if (this.activeSession !== session || session.retired) return;
+        this.setConnState("connected", "Connected");
+        if (this.videoEl && this.videoEl.videoWidth > 0 && !this.videoReadySent) {
+          this.notifyVideoReady();
+        }
+      });
+
+      inputDc.addEventListener("message", (evt) => {
+        if (this.activeSession !== session || session.retired) return;
+        this.handleServerMessage(evt.data);
+      });
+
+      step = "add-transceivers";
+      const videoTransceiver = pc.addTransceiver("video", { direction: "recvonly" });
+      if (audio) {
+        pc.addTransceiver("audio", { direction: "recvonly" });
+      }
+
+      pc.ontrack = (evt) => {
+        if (this.activeSession !== session || session.retired) return;
+        if (evt.track) {
+          session.remoteStream.addTrack(evt.track);
+          evt.track.onunmute = () => {
+            if (this.activeSession === session && !session.retired && this.videoEl?.paused) {
+              this.resumeSessionVideo(session);
+            }
+          };
+        }
+        if (evt.track?.kind === "video" && this.videoEl) {
+          this.resumeSessionVideo(session);
+          setTimeout(() => {
+            if (!this.videoReadySent && this.activeSession === session && !session.retired) {
+              this.requestKeyframe();
+            }
+          }, 2500);
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (this.activeSession !== session || session.retired) return;
+        if (pc.connectionState === "connected") {
+          this.setConnState("connected", "Connected");
+          if (session.remoteStream.getVideoTracks().length > 0) {
+            this.resumeSessionVideo(session);
+          }
+        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+          this.setConnState("error", pc.connectionState);
+        }
+      };
+
+      step = "prepare-local-offer";
+      const prepared = await prepareLocalOffer(pc, {
+        videoTransceiver,
+        hostCodecs: this.hostStatus?.codecs || [],
+        display: displayObj,
+        fps: 60,
+        audio,
+        forceH264,
+      });
+
+      if (gen !== this.connectGen || session.retired || pc.signalingState === "closed") {
+        await this.retireSession(session);
+        return false;
+      }
+
+      const offerSdp = pc.localDescription?.sdp || prepared.sdp;
+      const maxSize = resolveMobileMaxSize(displayObj, false);
+      const payload = buildOfferPayload({
+        sdp: offerSdp,
+        displayID,
+        fps: 60,
+        audio,
+        showCursor: this.touchMode === "trackpad",
+        codec: forceH264 ? "H264" : "auto",
+        preferredCodec: prepared.preferredCodec,
+        hevcLevel: prepared.hevcLevel,
+        switchDirection,
+        maxWidth: maxSize.maxWidth,
+        maxHeight: maxSize.maxHeight,
+      });
+
+      step = "post-offer";
       const answer = await this.transport.apiRequest("/api/offer", {
         method: "POST",
         body: payload,
       });
-      this.sessionId = answer.sessionID || null;
+
+      session.id = answer?.sessionID || null;
+      if (gen !== this.connectGen || session.retired || pc.signalingState === "closed") {
+        await this.retireSession(session);
+        return false;
+      }
+
+      if (typeof answer?.sdp !== "string" || !answer.sdp.includes("v=0")) {
+        throw new Error("Host returned an invalid WebRTC SDP answer.");
+      }
+
+      this.sessionId = session.id;
+      step = "set-remote-description";
       await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+
+      if (gen !== this.connectGen || session.retired) {
+        await this.retireSession(session);
+        return false;
+      }
+
       this.setConnState("connected", "Connected");
       this.showConnectionModal(false);
       return true;
     } catch (err) {
       if (err instanceof TransportError && err.status === 409 && err.code === "reverse-control") {
+        await this.retireSession(session);
+        if (gen !== this.connectGen) return false;
         this.setConnState("error", "Busy");
         if (this.reverseControlBox) this.reverseControlBox.hidden = false;
         this.showConnectionModal(true);
         return false;
       }
-      this.closePeerConnection();
-      throw err;
+
+      const isTransportFailure = err instanceof TransportError;
+      const canFallback = !isTransportFailure && !isFallbackRetry && (audio || !forceH264);
+      const sigState = pc.signalingState;
+      await this.retireSession(session);
+
+      if (gen !== this.connectGen) return false;
+
+      if (canFallback) {
+        return this.startSession(displayObj || displayID, {
+          gen,
+          switchDirection,
+          audio: false,
+          forceH264: true,
+          isFallbackRetry: true,
+        });
+      }
+
+      if (isTransportFailure) {
+        throw err;
+      }
+      const detail = err?.message || String(err);
+      throw new Error(`[${step}, state=${sigState}] ${detail}`);
     }
   }
 
@@ -1661,6 +1969,7 @@ class TailRemoteMobileApp {
       },
       setMockHostStatus: (status) => {
         this.hostStatus = status;
+        this.updateHostSessionsInfo(status);
       },
     };
   }

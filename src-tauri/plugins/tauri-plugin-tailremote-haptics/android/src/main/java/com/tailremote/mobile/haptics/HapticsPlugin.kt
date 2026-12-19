@@ -16,6 +16,7 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
 @InvokeArg
@@ -71,6 +72,14 @@ class HapticsPlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
         invoke.resolve()
+    }
+
+    @Command
+    fun scanQr(invoke: Invoke) {
+        val result = JSObject()
+        result.put("supported", false)
+        result.put("cancelled", false)
+        invoke.resolve(result)
     }
 
     private fun resolveVibrator(): Vibrator? {

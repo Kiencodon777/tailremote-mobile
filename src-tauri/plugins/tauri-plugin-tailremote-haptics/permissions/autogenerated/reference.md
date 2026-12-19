@@ -6,6 +6,7 @@ Default permissions for the tailremote-haptics plugin
 
 - `allow-trigger-haptic`
 - `allow-set-immersive`
+- `allow-scan-qr`
 
 ## Permission Table
 
@@ -15,6 +16,32 @@ Default permissions for the tailremote-haptics plugin
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`tailremote-haptics:allow-scan-qr`
+
+</td>
+<td>
+
+Enables the scan_qr command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tailremote-haptics:deny-scan-qr`
+
+</td>
+<td>
+
+Denies the scan_qr command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>

@@ -3,6 +3,7 @@ pub mod displays;
 pub mod gesture;
 pub mod loupe;
 pub mod protocol;
+pub mod qr;
 pub mod viewport;
 
 pub use clipboard_ime::{
@@ -26,4 +27,5 @@ pub use protocol::{
     ProtocolEncoder, ProtocolError, ServerMessage, TargetChannel, WirePacket, BIN_KEY_DOWN,
     BIN_KEY_UP, BIN_MOUSE_DOWN, BIN_MOUSE_MOVE, BIN_MOUSE_UP, BIN_WHEEL, BUTTON_BITS,
 };
+pub use qr::{decode_qr_rgba, parse_tailremote_qr_payload, ParsedHostTarget};
 pub use viewport::{DisplayMode, Point, Rect, ViewportSnapshot, ViewportState};

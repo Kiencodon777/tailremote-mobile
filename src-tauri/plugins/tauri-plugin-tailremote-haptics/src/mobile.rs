@@ -5,7 +5,7 @@ use tauri::{
 };
 
 use crate::error::Result;
-use crate::models::{SetImmersiveRequest, TriggerHapticRequest};
+use crate::models::{ScanQrRequest, ScanQrResponse, SetImmersiveRequest, TriggerHapticRequest};
 
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_tailremote_haptics);
@@ -34,6 +34,12 @@ impl<R: Runtime> TailremoteHaptics<R> {
     pub fn set_immersive(&self, enabled: bool) -> Result<()> {
         self.0
             .run_mobile_plugin("setImmersive", SetImmersiveRequest { enabled })
+            .map_err(Into::into)
+    }
+
+    pub fn scan_qr(&self) -> Result<ScanQrResponse> {
+        self.0
+            .run_mobile_plugin("scanQr", ScanQrRequest {})
             .map_err(Into::into)
     }
 }
