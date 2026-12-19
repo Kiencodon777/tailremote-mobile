@@ -6,6 +6,7 @@
   "description": "TailRemote v2.3.0 mobile client (Tauri v2 iOS/Android + WASM PWA) with Direct Touch, Precision Loupe 2.5x, Smart Display, Quick Dock, and Vietnamese Telex/VNI IME.",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "tauri": "tauri",
     "capture:fixtures": "node scripts/capture_fixtures.mjs",
     "build:wasm": "node scripts/build_wasm.mjs",
     "test:ui": "npx playwright test --config tests/playwright.config.mjs",

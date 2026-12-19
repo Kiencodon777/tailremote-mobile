@@ -369,36 +369,32 @@ impl GestureEngine {
                 start_ms,
                 phase,
                 ..
-            }) => {
-                if *phase == DirectSinglePhase::Pending
-                    && now_ms.saturating_sub(*start_ms) >= LONG_PRESS_MS
-                {
-                    *phase = DirectSinglePhase::HoldActivated {
-                        hold_x_bits: last_x.to_bits(),
-                        hold_y_bits: last_y.to_bits(),
-                    };
-                    actions.push(GestureAction::TriggerHaptic(HapticKind::RightClick));
-                    actions.push(GestureAction::ShowContextRing {
-                        client_x: *last_x,
-                        client_y: *last_y,
-                    });
-                }
+            }) if *phase == DirectSinglePhase::Pending
+                && now_ms.saturating_sub(*start_ms) >= LONG_PRESS_MS =>
+            {
+                *phase = DirectSinglePhase::HoldActivated {
+                    hold_x_bits: last_x.to_bits(),
+                    hold_y_bits: last_y.to_bits(),
+                };
+                actions.push(GestureAction::TriggerHaptic(HapticKind::RightClick));
+                actions.push(GestureAction::ShowContextRing {
+                    client_x: *last_x,
+                    client_y: *last_y,
+                });
             }
             Some(ActiveGesture::TrackpadSingle {
                 start_ms,
                 moved,
                 drag,
                 ..
-            }) => {
-                if !*drag && !*moved && now_ms.saturating_sub(*start_ms) >= TRACKPAD_HOLD_MS {
-                    *drag = true;
-                    actions.push(GestureAction::MouseDown {
-                        button: 0,
-                        norm_x: self.cursor_pos.x,
-                        norm_y: self.cursor_pos.y,
-                        click_count: 1,
-                    });
-                }
+            }) if !*drag && !*moved && now_ms.saturating_sub(*start_ms) >= TRACKPAD_HOLD_MS => {
+                *drag = true;
+                actions.push(GestureAction::MouseDown {
+                    button: 0,
+                    norm_x: self.cursor_pos.x,
+                    norm_y: self.cursor_pos.y,
+                    click_count: 1,
+                });
             }
             _ => {}
         }

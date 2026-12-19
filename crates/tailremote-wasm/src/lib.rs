@@ -238,6 +238,7 @@ impl WasmViewport {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn measure(
         &mut self,
         left: f64,

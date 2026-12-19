@@ -36,6 +36,7 @@ pub struct LoupeState {
 }
 
 impl LoupeState {
+    #[allow(clippy::too_many_arguments)]
     pub fn compute(
         finger_x: f64,
         finger_y: f64,

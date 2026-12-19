@@ -91,9 +91,7 @@ fn resolve_target_and_origin(base_url: &str, path: &str) -> Result<(Url, String,
     let target = if path.trim().is_empty() {
         base
     } else {
-        let normalized_path = if path.starts_with('/') {
-            path.to_string()
-        } else if path.starts_with('?') {
+        let normalized_path = if path.starts_with('/') || path.starts_with('?') {
             path.to_string()
         } else {
             format!("/{path}")
