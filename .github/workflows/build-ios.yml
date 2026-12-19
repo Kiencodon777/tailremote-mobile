@@ -99,57 +99,30 @@ jobs:
               print(f"Patched {plist_path}")
           PY
 
-      - name: Build unsigned iOS app via xcodebuild
+      - name: Build unsigned iOS IPA via Tauri CLI
+        env:
+          CI: "true"
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
-          WORKSPACE=$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcworkspace" | head -n 1)
-          PROJECT=$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          npx tauri ios build --ci --no-sign
 
-          if [ -n "$WORKSPACE" ]; then
-            LIST_JSON=$(xcodebuild -list -json -workspace "$WORKSPACE")
-            CONTAINER_ARGS=(-workspace "$WORKSPACE")
-          elif [ -n "$PROJECT" ]; then
-            LIST_JSON=$(xcodebuild -list -json -project "$PROJECT")
-            CONTAINER_ARGS=(-project "$PROJECT")
-          else
-            echo "No .xcworkspace or .xcodeproj found under src-tauri/gen/apple"
-            exit 1
-          fi
-
-          SCHEME=$(LIST_JSON="$LIST_JSON" python3 - << 'PY'
-          import json, os
-          info = json.loads(os.environ["LIST_JSON"])
-          root = info.get("workspace") or info.get("project") or {}
-          schemes = root.get("schemes", [])
-          ios_schemes = [s for s in schemes if s.endswith("_iOS") or "iOS" in s]
-          print(ios_schemes[0] if ios_schemes else schemes[0])
-          PY
-          )
-          echo "Building scheme: $SCHEME"
-
-          xcodebuild \
-            "${CONTAINER_ARGS[@]}" \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            CONFIGURATION_BUILD_DIR="$PWD/build/ios-release" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Package unsigned .ipa for Sideloadly / AltStore
+      - name: Collect unsigned .ipa for Sideloadly / AltStore
         run: |
-          APP_PATH=$(find "$PWD/build/ios-release" -maxdepth 2 -name "*.app" -type d | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "No .app bundle produced under build/ios-release"
-            exit 1
-          fi
-          mkdir -p "$PWD/build/ipa/Payload"
-          cp -R "$APP_PATH" "$PWD/build/ipa/Payload/"
           mkdir -p "$PWD/dist-ios"
-          (cd "$PWD/build/ipa" && zip -qry "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa" Payload)
+          IPA_PATH=$(find src-tauri/gen/apple/build -type f -name "*.ipa" | head -n 1)
+          if [ -n "$IPA_PATH" ]; then
+            cp -v "$IPA_PATH" "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa"
+          else
+            APP_PATH=$(find src-tauri/gen/apple/build -name "*.app" -type d | head -n 1)
+            if [ -z "$APP_PATH" ]; then
+              echo "Neither .ipa nor .app bundle produced under src-tauri/gen/apple/build"
+              find src-tauri/gen/apple/build -maxdepth 4 || true
+              exit 1
+            fi
+            mkdir -p "$PWD/build/ipa/Payload"
+            cp -R "$APP_PATH" "$PWD/build/ipa/Payload/"
+            (cd "$PWD/build/ipa" && zip -qry "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa" Payload)
+          fi
           ls -lh "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa"
 
       - name: Upload unsigned .ipa artifact
