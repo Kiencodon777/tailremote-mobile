@@ -1,0 +1,666 @@
+{
+  "trackpad_gain": [
+    {
+      "frame_width": 390,
+      "step_px": 0,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 1,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 3,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 6,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 9,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 12,
+      "expected": 1
+    },
+    {
+      "frame_width": 390,
+      "step_px": 24,
+      "expected": 1
+    },
+    {
+      "frame_width": 844,
+      "step_px": 0,
+      "expected": 1
+    },
+    {
+      "frame_width": 844,
+      "step_px": 1,
+      "expected": 1
+    },
+    {
+      "frame_width": 844,
+      "step_px": 3,
+      "expected": 1
+    },
+    {
+      "frame_width": 844,
+      "step_px": 6,
+      "expected": 1.0909230769230769
+    },
+    {
+      "frame_width": 844,
+      "step_px": 9,
+      "expected": 1.1818461538461538
+    },
+    {
+      "frame_width": 844,
+      "step_px": 12,
+      "expected": 1.2727692307692307
+    },
+    {
+      "frame_width": 844,
+      "step_px": 24,
+      "expected": 1.2727692307692307
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 0,
+      "expected": 1
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 1,
+      "expected": 1
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 3,
+      "expected": 1
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 6,
+      "expected": 1.15
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 9,
+      "expected": 1.2999999999999998
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 12,
+      "expected": 1.45
+    },
+    {
+      "frame_width": 1200,
+      "step_px": 24,
+      "expected": 1.45
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 0,
+      "expected": 1
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 1,
+      "expected": 1
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 3,
+      "expected": 1
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 6,
+      "expected": 1.15
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 9,
+      "expected": 1.2999999999999998
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 12,
+      "expected": 1.45
+    },
+    {
+      "frame_width": 1920,
+      "step_px": 24,
+      "expected": 1.45
+    }
+  ],
+  "upstream_touch_scenarios": [
+    {
+      "name": "direct_tap",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 195,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 80,
+          "touches": []
+        }
+      ],
+      "emitted": [
+        {
+          "kind": "pointer",
+          "action": "down",
+          "button": 0,
+          "x": 0.5012853470437018,
+          "y": 0.5022896393817974,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "up",
+          "button": 0,
+          "x": 0.5012853470437018,
+          "y": 0.5022896393817974,
+          "modifiers": 0
+        }
+      ]
+    },
+    {
+      "name": "direct_drag",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 195,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 20,
+          "touches": [
+            {
+              "id": 1,
+              "x": 220,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 20,
+          "touches": [
+            {
+              "id": 1,
+              "x": 250,
+              "y": 440
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 20,
+          "touches": []
+        }
+      ],
+      "emitted": [
+        {
+          "kind": "pointer",
+          "action": "down",
+          "button": 0,
+          "x": 0.5012853470437018,
+          "y": 0.5022896393817974,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "move",
+          "button": 0,
+          "x": 0.5655526992287918,
+          "y": 0.5389238694905553,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "move",
+          "button": 0,
+          "x": 0.6426735218508998,
+          "y": 0.5847166571265026,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "up",
+          "button": 0,
+          "x": 0.6426735218508998,
+          "y": 0.5847166571265026,
+          "modifiers": 0
+        }
+      ]
+    },
+    {
+      "name": "two_finger_tap_right_click",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 160,
+              "y": 420
+            },
+            {
+              "id": 2,
+              "x": 220,
+              "y": 420
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 60,
+          "touches": []
+        }
+      ],
+      "emitted": [
+        {
+          "kind": "pointer",
+          "action": "down",
+          "button": 2,
+          "x": 0.4884318766066838,
+          "y": 0.4931310818546079,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "up",
+          "button": 2,
+          "x": 0.4884318766066838,
+          "y": 0.4931310818546079,
+          "modifiers": 0
+        }
+      ]
+    },
+    {
+      "name": "two_finger_scroll",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 160,
+              "y": 400
+            },
+            {
+              "id": 2,
+              "x": 220,
+              "y": 400
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 16,
+          "touches": [
+            {
+              "id": 1,
+              "x": 160,
+              "y": 425
+            },
+            {
+              "id": 2,
+              "x": 220,
+              "y": 425
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 16,
+          "touches": []
+        }
+      ],
+      "emitted": [
+        {
+          "kind": "send",
+          "type": "wheel",
+          "x": 0.4884318766066838,
+          "y": 0.4015455065827132,
+          "dx": 0,
+          "dy": -25,
+          "modifiers": 0
+        }
+      ]
+    },
+    {
+      "name": "two_finger_pinch_zoom",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": -222.85714285714283,
+        "top": 186.95535714285714,
+        "width": 835.7142857142857,
+        "height": 470.0892857142857
+      },
+      "final_scale": 2.142857142857143,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 160,
+              "y": 422
+            },
+            {
+              "id": 2,
+              "x": 230,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 16,
+          "touches": [
+            {
+              "id": 1,
+              "x": 120,
+              "y": 422
+            },
+            {
+              "id": 2,
+              "x": 270,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 16,
+          "touches": []
+        }
+      ],
+      "emitted": []
+    },
+    {
+      "name": "three_finger_pan",
+      "mode": "direct",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 150,
+              "y": 420
+            },
+            {
+              "id": 2,
+              "x": 195,
+              "y": 420
+            },
+            {
+              "id": 3,
+              "x": 240,
+              "y": 420
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 16,
+          "touches": [
+            {
+              "id": 1,
+              "x": 170,
+              "y": 430
+            },
+            {
+              "id": 2,
+              "x": 215,
+              "y": 430
+            },
+            {
+              "id": 3,
+              "x": 260,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 16,
+          "touches": []
+        }
+      ],
+      "emitted": []
+    },
+    {
+      "name": "trackpad_tap_and_hold_drag",
+      "mode": "trackpad",
+      "viewport": {
+        "left": 0,
+        "top": 0,
+        "width": 390,
+        "height": 844,
+        "right": 390,
+        "bottom": 844
+      },
+      "frame": {
+        "left": 0,
+        "top": 312.3125,
+        "width": 390,
+        "height": 219.375
+      },
+      "final_scale": 1,
+      "events": [
+        {
+          "type": "touchstart",
+          "touches": [
+            {
+              "id": 1,
+              "x": 195,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 60,
+          "touches": []
+        },
+        {
+          "type": "touchstart",
+          "advance_ms": 200,
+          "touches": [
+            {
+              "id": 1,
+              "x": 195,
+              "y": 422
+            }
+          ]
+        },
+        {
+          "type": "touchmove",
+          "advance_ms": 500,
+          "touches": [
+            {
+              "id": 1,
+              "x": 225,
+              "y": 440
+            }
+          ]
+        },
+        {
+          "type": "touchend",
+          "advance_ms": 20,
+          "touches": []
+        }
+      ],
+      "emitted": [
+        {
+          "kind": "pointer",
+          "action": "move",
+          "button": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "down",
+          "button": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "up",
+          "button": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "move",
+          "button": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "down",
+          "button": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "move",
+          "button": 0,
+          "x": 0.5769230769230769,
+          "y": 0.5820512820512821,
+          "modifiers": 0
+        },
+        {
+          "kind": "pointer",
+          "action": "up",
+          "button": 0,
+          "x": 0.5769230769230769,
+          "y": 0.5820512820512821,
+          "modifiers": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-tailremote-haptics"
+version = "0.1.0"
+edition = "2021"
+description = "Tauri v2 native CoreHaptics, Android VibrationEffect, and WebView/immersive helper plugin for TailRemote Mobile"
+license = "AGPL-3.0"
+links = "tauri-plugin-tailremote-haptics"
+
+[dependencies]
+tauri = { version = "2" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

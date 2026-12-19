@@ -1,0 +1,12 @@
+[package]
+name = "tailremote-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure Rust protocol encoder, gesture state machine, 2.5x loupe geometry, viewport/auto-pan math, and Vietnamese IME normalizer for TailRemote v2.3.0."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true

@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-wasm:
+    name: Rust Core Tests, WASM PWA & Playwright UI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config
+
+      - name: Setup Rust stable with wasm32-unknown-unknown
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install wasm-pack and matching wasm-bindgen-cli
+        run: |
+          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+          if [ -f Cargo.lock ]; then
+            WB_VER=$(python3 - << 'PY'
+          import re
+          text = open("Cargo.lock", "r", encoding="utf-8").read()
+          m = re.search(r'name = "wasm-bindgen"\s+version = "([^"]+)"', text)
+          print(m.group(1) if m else "")
+          PY
+          )
+            if [ -n "$WB_VER" ]; then
+              if ! command -v wasm-bindgen >/dev/null 2>&1 || ! wasm-bindgen --version | grep -q "$WB_VER"; then
+                cargo install wasm-bindgen-cli --version "$WB_VER" --locked
+              fi
+            fi
+          fi
+
+      - name: Run tailremote-core unit and rust-anything fixture replay tests
+        run: cargo test -p tailremote-core --all-targets
+
+      - name: Build WASM PWA bundle
+        run: node scripts/build_wasm.mjs
+
+      - name: Check Tauri crate compilation
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
+      - name: Install npm dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright UI and host compatibility tests
+        run: npx playwright test --config tests/playwright.config.mjs
+
+      - name: Upload WASM PWA bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tailremote-wasm-pwa
+          path: web/
+          if-no-files-found: error

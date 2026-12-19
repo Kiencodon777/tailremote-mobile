@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capabilities for TailRemote Mobile",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "tailremote-haptics:default"
+  ]
+}

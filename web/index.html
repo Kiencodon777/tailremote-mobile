@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>TailRemote Mobile</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body class="mode-direct is-portrait" data-touch-mode="direct" data-orientation="portrait">
+    <main id="viewer" data-testid="viewer">
+      <div
+        id="stage"
+        data-testid="stage"
+        tabindex="0"
+        aria-label="Remote desktop touch stage"
+      >
+        <video
+          id="screen"
+          data-testid="remote-video"
+          autoplay
+          muted
+          playsinline
+          webkit-playsinline
+        ></video>
+        <canvas
+          id="screenFallback"
+          data-testid="screen-fallback"
+          width="1280"
+          height="720"
+        ></canvas>
+        <div id="touchCursor" data-testid="touch-cursor" aria-hidden="true" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22">
+            <path
+              d="M4 2.5L4 19.2L8.4 14.9L11.6 21.4L14.2 20.1L11 13.7L17.2 13.7Z"
+              fill="#111114"
+              stroke="#ffffff"
+              stroke-width="1.65"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <div id="contextRing" data-testid="context-ring" hidden aria-hidden="true"></div>
+      <div
+        id="loupeOverlay"
+        data-testid="precision-loupe"
+        data-active="false"
+        data-flipped="false"
+        hidden
+        aria-hidden="true"
+      >
+        <canvas id="loupeCanvas" data-testid="loupe-canvas" width="128" height="128"></canvas>
+      </div>
+
+      <header id="miniBar" data-testid="mini-bar" aria-label="Session controls">
+        <span id="connBadge" class="connBadge" data-testid="conn-badge" data-state="idle">
+          <span class="connDot" aria-hidden="true"></span>
+          <span id="connBadgeText">Idle</span>
+        </span>
+        <button
+          type="button"
+          id="modeToggleBtn"
+          class="pillBtn"
+          data-testid="mode-toggle"
+          aria-pressed="false"
+          title="Switch between Direct Touch and Trackpad"
+        >
+          Direct
+        </button>
+        <button
+          type="button"
+          id="virtualDisplayBtn"
+          class="pillBtn"
+          data-testid="virtual-display-btn"
+          title="Match phone resolution via Virtual Display"
+        >
+          Virtual Display
+        </button>
+        <button
+          type="button"
+          id="imeToggleBtn"
+          class="pillBtn"
+          data-testid="ime-toggle-button"
+          aria-pressed="false"
+          title="Vietnamese Telex / VNI input bar"
+        >
+          VN IME
+        </button>
+        <button
+          type="button"
+          id="soundBtn"
+          class="pillBtn"
+          data-testid="sound-toggle"
+          aria-pressed="false"
+        >
+          Muted
+        </button>
+        <button
+          type="button"
+          id="hostSettingsBtn"
+          class="pillBtn"
+          data-testid="host-settings-btn"
+        >
+          Connect
+        </button>
+      </header>
+
+      <div id="statusBanner" data-testid="status-banner" role="status" aria-live="polite" hidden>
+        <span id="statusBannerText"></span>
+        <button type="button" id="statusBannerDismiss" aria-label="Dismiss">×</button>
+      </div>
+
+      <aside
+        id="quickDock"
+        data-testid="quick-dock"
+        data-open="false"
+        data-mode="desktop"
+        aria-label="Floating quick dock"
+      >
+        <button
+          type="button"
+          id="quickDockHandle"
+          class="dockHandle"
+          data-testid="quick-dock-toggle"
+          aria-expanded="false"
+          aria-label="Toggle quick dock"
+        >
+          <span class="dockHandleGrip" aria-hidden="true"></span>
+        </button>
+        <div id="quickDockPanel" class="dockPanel" data-testid="quick-dock-panel" hidden>
+          <div class="dockHeader">
+            <button
+              type="button"
+              id="quickDockModeToggle"
+              class="dockModeBtn"
+              data-testid="quick-dock-media-toggle"
+              aria-pressed="false"
+            >
+              Media / YT
+            </button>
+            <button
+              type="button"
+              id="quickDockImeToggle"
+              class="dockModeBtn"
+              data-testid="dock-toggle-ime"
+            >
+              VN IME
+            </button>
+          </div>
+          <div id="quickDockKeys" class="dockKeysGrid" data-testid="quick-dock-keys"></div>
+        </div>
+      </aside>
+
+      <section
+        id="imeBar"
+        data-testid="ime-bar"
+        data-visible="false"
+        data-delivery-mode="text"
+        aria-label="Vietnamese Telex and VNI input bar"
+        hidden
+      >
+        <button
+          type="button"
+          id="imeDeliveryModeBtn"
+          class="imeChipBtn"
+          data-testid="ime-delivery-mode"
+          title="Switch between Direct Unicode Input and Clipboard Paste"
+        >
+          Direct Text
+        </button>
+        <input
+          type="text"
+          id="imeInput"
+          data-testid="ime-input"
+          autocomplete="off"
+          autocorrect="on"
+          autocapitalize="sentences"
+          spellcheck="false"
+          enterkeyhint="send"
+          placeholder="Gõ tiếng Việt (Telex / VNI)..."
+          aria-label="Vietnamese input"
+        />
+        <button
+          type="button"
+          id="imeAutoWordBtn"
+          class="imeChipBtn"
+          data-testid="ime-auto-word"
+          aria-pressed="false"
+          title="Optional: auto-send after space"
+        >
+          Auto
+        </button>
+        <button
+          type="button"
+          id="imeSendBtn"
+          class="imeSendBtn"
+          data-testid="ime-send-button"
+        >
+          Send
+        </button>
+        <button
+          type="button"
+          id="imeCloseBtn"
+          class="imeCloseBtn"
+          data-testid="ime-close-button"
+          aria-label="Close IME bar"
+        >
+          ×
+        </button>
+      </section>
+    </main>
+
+    <section
+      id="connectionModal"
+      data-testid="connection-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Connect to TailRemote host"
+    >
+      <div class="connectionCard">
+        <div class="connectionBrand">
+          <img src="./icon.svg" alt="" width="28" height="28" />
+          <div>
+            <h1>TailRemote Mobile</h1>
+            <p class="brandSub">Tailscale Serve &amp; Direct LAN</p>
+          </div>
+        </div>
+
+        <form id="hostConnectForm" class="connectForm" data-testid="connect-form">
+          <label class="fieldLabel" for="hostUrlInput">Host URL</label>
+          <input
+            id="hostUrlInput"
+            data-testid="host-url-input"
+            type="url"
+            inputmode="url"
+            autocomplete="url"
+            placeholder="https://vietkien.tailccfb79.ts.net:7443 or http://192.168.1.2:7444"
+          />
+          <div class="connectRow">
+            <button type="submit" id="connectBtn" class="primaryBtn" data-testid="connect-submit">
+              Connect
+            </button>
+            <button
+              type="button"
+              id="closeModalBtn"
+              class="ghostBtn"
+              data-testid="close-modal-btn"
+            >
+              Stage
+            </button>
+          </div>
+        </form>
+
+        <form id="authForm" class="authForm" data-testid="auth-form" hidden>
+          <label class="fieldLabel" for="authTokenInput">Direct LAN Passcode</label>
+          <input
+            id="authTokenInput"
+            data-testid="auth-token-input"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter TailRemote passcode"
+            required
+          />
+          <button type="submit" id="authSubmitBtn" class="primaryBtn" data-testid="auth-submit">
+            Unlock Host
+          </button>
+          <p id="authError" class="errorText" data-testid="auth-error" hidden></p>
+        </form>
+
+        <div id="reverseControlBox" class="reverseBox" data-testid="reverse-control-box" hidden>
+          <p id="reverseControlText">Another viewer is currently controlling this host.</p>
+          <div class="connectRow">
+            <button
+              type="button"
+              id="switchDirectionBtn"
+              class="primaryBtn"
+              data-testid="switch-direction-btn"
+            >
+              Disconnect &amp; Switch
+            </button>
+            <button
+              type="button"
+              id="cancelDirectionBtn"
+              class="ghostBtn"
+              data-testid="cancel-direction-btn"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        <div id="connectionNotice" class="noticeBox" data-testid="connection-notice" hidden></div>
+      </div>
+    </section>
+  </body>
+</html>

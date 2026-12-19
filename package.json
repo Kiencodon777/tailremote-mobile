@@ -1,0 +1,18 @@
+{
+  "name": "tailremote-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TailRemote v2.3.0 mobile client (Tauri v2 iOS/Android + WASM PWA) with Direct Touch, Precision Loupe 2.5x, Smart Display, Quick Dock, and Vietnamese Telex/VNI IME.",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "capture:fixtures": "node scripts/capture_fixtures.mjs",
+    "build:wasm": "node scripts/build_wasm.mjs",
+    "test:ui": "npx playwright test --config tests/playwright.config.mjs",
+    "serve:web": "node -e \"import('node:http').then(async({default:http})=>{const fs=await import('node:fs');const path=await import('node:path');const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wasm':'application/wasm','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};const root=path.resolve('web');http.createServer((req,res)=>{const reqPath=(req.url||'/').split('?')[0];let filePath=path.join(root,reqPath==='/'?'index.html':reqPath);if(!filePath.startsWith(root)||!fs.existsSync(filePath)||fs.statSync(filePath).isDirectory()){filePath=path.join(root,'index.html');}res.writeHead(200,{'Content-Type':mime[path.extname(filePath)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(filePath).pipe(res);}).listen(4173,'127.0.0.1',()=>console.log('TailRemote Mobile web serving at http://127.0.0.1:4173'));})\""
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}

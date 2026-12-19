@@ -1,0 +1,160 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build Unsigned iOS IPA (Sideloadly / AltStore)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable with iOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,wasm32-unknown-unknown
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install wasm-pack and matching wasm-bindgen-cli
+        run: |
+          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+          if [ -f Cargo.lock ]; then
+            WB_VER=$(python3 - << 'PY'
+          import re
+          text = open("Cargo.lock", "r", encoding="utf-8").read()
+          m = re.search(r'name = "wasm-bindgen"\s+version = "([^"]+)"', text)
+          print(m.group(1) if m else "")
+          PY
+          )
+            if [ -n "$WB_VER" ]; then
+              if ! command -v wasm-bindgen >/dev/null 2>&1 || ! wasm-bindgen --version | grep -q "$WB_VER"; then
+                cargo install wasm-bindgen-cli --version "$WB_VER" --locked
+              fi
+            fi
+          fi
+
+      - name: Install npm dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build WASM PWA assets (web/pkg)
+        run: node scripts/build_wasm.mjs
+
+      - name: Initialize Tauri iOS project
+        run: npx tauri ios init --ci
+
+      - name: Patch Info.plist for Local Network and ATS
+        run: |
+          python3 - << 'PY'
+          import pathlib
+          import plistlib
+
+          apple_dir = pathlib.Path("src-tauri/gen/apple")
+          plists = [
+              p for p in apple_dir.rglob("Info.plist")
+              if "Pods" not in p.parts and "Tests" not in p.name
+          ]
+          if not plists:
+              raise SystemExit(f"No Info.plist found under {apple_dir}")
+
+          for plist_path in plists:
+              with plist_path.open("rb") as f:
+                  data = plistlib.load(f)
+
+              data.setdefault(
+                  "NSLocalNetworkUsageDescription",
+                  "TailRemote Mobile connects to your TailRemote host and WebRTC media stream over your local network or Tailnet.",
+              )
+              ats = data.get("NSAppTransportSecurity")
+              if not isinstance(ats, dict):
+                  ats = {}
+              ats["NSAllowsLocalNetworking"] = True
+              data["NSAppTransportSecurity"] = ats
+
+              with plist_path.open("wb") as f:
+                  plistlib.dump(data, f)
+              print(f"Patched {plist_path}")
+          PY
+
+      - name: Build unsigned iOS app via xcodebuild
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          WORKSPACE=$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcworkspace" | head -n 1)
+          PROJECT=$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+
+          if [ -n "$WORKSPACE" ]; then
+            LIST_JSON=$(xcodebuild -list -json -workspace "$WORKSPACE")
+            CONTAINER_ARGS=(-workspace "$WORKSPACE")
+          elif [ -n "$PROJECT" ]; then
+            LIST_JSON=$(xcodebuild -list -json -project "$PROJECT")
+            CONTAINER_ARGS=(-project "$PROJECT")
+          else
+            echo "No .xcworkspace or .xcodeproj found under src-tauri/gen/apple"
+            exit 1
+          fi
+
+          SCHEME=$(LIST_JSON="$LIST_JSON" python3 - << 'PY'
+          import json, os
+          info = json.loads(os.environ["LIST_JSON"])
+          root = info.get("workspace") or info.get("project") or {}
+          schemes = root.get("schemes", [])
+          ios_schemes = [s for s in schemes if s.endswith("_iOS") or "iOS" in s]
+          print(ios_schemes[0] if ios_schemes else schemes[0])
+          PY
+          )
+          echo "Building scheme: $SCHEME"
+
+          xcodebuild \
+            "${CONTAINER_ARGS[@]}" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            CONFIGURATION_BUILD_DIR="$PWD/build/ios-release" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned .ipa for Sideloadly / AltStore
+        run: |
+          APP_PATH=$(find "$PWD/build/ios-release" -maxdepth 2 -name "*.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app bundle produced under build/ios-release"
+            exit 1
+          fi
+          mkdir -p "$PWD/build/ipa/Payload"
+          cp -R "$APP_PATH" "$PWD/build/ipa/Payload/"
+          mkdir -p "$PWD/dist-ios"
+          (cd "$PWD/build/ipa" && zip -qry "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa" Payload)
+          ls -lh "$PWD/dist-ios/TailRemote-Mobile-unsigned.ipa"
+
+      - name: Upload unsigned .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tailremote-ios-unsigned-ipa
+          path: dist-ios/*.ipa
+          if-no-files-found: error

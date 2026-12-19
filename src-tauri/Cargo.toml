@@ -1,0 +1,26 @@
+[package]
+name = "tailremote-mobile"
+version = "0.1.0"
+description = "TailRemote Mobile — Tauri v2 iOS/Android shell with native haptics and signaling proxy"
+authors = ["TailRemote Mobile Contributors"]
+license = "AGPL-3.0"
+edition = "2021"
+
+[lib]
+name = "tailremote_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-tailremote-haptics = { path = "plugins/tauri-plugin-tailremote-haptics" }
+tailremote-core = { path = "../crates/tailremote-core" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "cookies", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time"] }
+url = "2"

@@ -1,0 +1,16 @@
+[package]
+name = "tailremote-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WebAssembly bindings over tailremote-core for the TailRemote Mobile PWA fallback."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+tailremote-core = { path = "../tailremote-core" }
+serde.workspace = true
+serde-wasm-bindgen.workspace = true
+wasm-bindgen.workspace = true
+js-sys.workspace = true
