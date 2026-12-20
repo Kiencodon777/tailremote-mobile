@@ -406,4 +406,32 @@ test.describe("TailRemote v2.3.0 Host Compatibility & Auth/Session Flow", () => 
     await expect(page.getByTestId("host-sessions-info")).toContainText("VietKien");
     await expect(page.getByTestId("host-sessions-info")).toContainText("2");
   });
+
+  test("surfaces raw Tauri Rust Err(String) messages instead of swallowing them", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.__TAURI_INTERNALS__ = {
+        invoke: async (cmd) => {
+          if (cmd === "api_request") {
+            throw "Không thể kết nối tới vietkien.tailccfb79.ts.net qua Tailscale. (No route to host)";
+          }
+          return null;
+        },
+      };
+    });
+
+    await page.goto(`${mockHost.baseUrl}/?stage=1`);
+    await page.waitForFunction(() => window.__tailremote?.getState().wasmLoaded === true);
+
+    await page.getByTestId("host-settings-btn").click();
+    await page.getByTestId("host-url-input").fill("https://vietkien.tailccfb79.ts.net:7443");
+    await page.getByTestId("connect-submit").click();
+
+    await expect(page.getByTestId("connection-notice")).toBeVisible();
+    await expect(page.getByTestId("connection-notice")).toContainText("No route to host");
+    await expect(page.getByTestId("connection-notice")).not.toContainText(
+      "Could not connect to TailRemote host."
+    );
+  });
 });

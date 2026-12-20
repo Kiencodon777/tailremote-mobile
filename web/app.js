@@ -828,7 +828,9 @@ class TailRemoteMobileApp {
       }
       this.setConnState("error", "Offline");
       if (!quietOnError) {
-        const msg = err?.message || "Could not connect to TailRemote host.";
+        const msg =
+          (typeof err === "string" ? err : err?.message) ||
+          "Could not connect to TailRemote host.";
         this.showConnectionNotice(msg);
         this.showStatusBanner(msg, "error");
       }

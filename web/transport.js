@@ -39,7 +39,18 @@ async function tauriInvoke(cmd, args = {}) {
   if (typeof invokeFn !== "function") {
     throw new TransportError("Tauri IPC invoke unavailable", { code: "tauri-unavailable" });
   }
-  return invokeFn(cmd, args);
+  try {
+    return await invokeFn(cmd, args);
+  } catch (err) {
+    if (err instanceof TransportError) throw err;
+    const message =
+      typeof err === "string"
+        ? err
+        : err && typeof err.message === "string" && err.message
+        ? err.message
+        : String(err || "Tauri command failed");
+    throw new TransportError(message, { code: "tauri-invoke-error" });
+  }
 }
 
 export function parseHostInput(raw) {

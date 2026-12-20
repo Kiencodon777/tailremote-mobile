@@ -31,6 +31,7 @@ impl ProxyState {
 
         let client_strict = Client::builder()
             .cookie_provider(cookie_jar.clone())
+            .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::limited(5))
             .build()
@@ -39,6 +40,7 @@ impl ProxyState {
         let client_insecure = Client::builder()
             .cookie_provider(cookie_jar.clone())
             .danger_accept_invalid_certs(true)
+            .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::limited(5))
             .build()
@@ -109,6 +111,43 @@ fn resolve_target_and_origin(base_url: &str, path: &str) -> Result<(Url, String,
     Ok((target, origin, referer))
 }
 
+fn format_reqwest_error(err: &reqwest::Error, target_url: &Url) -> String {
+    let mut causes = Vec::new();
+    let mut cur: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(err);
+    while let Some(src) = cur {
+        let msg = src.to_string();
+        if !msg.is_empty() && causes.last().map(|s: &String| s != &msg).unwrap_or(true) {
+            causes.push(msg);
+        }
+        cur = src.source();
+    }
+    let detail = if causes.is_empty() {
+        err.to_string()
+    } else {
+        causes.join(" -> ")
+    };
+
+    let host = target_url.host_str().unwrap_or("");
+    let is_tailnet = host.ends_with(".ts.net") || host.starts_with("100.");
+    if err.is_timeout() {
+        if is_tailnet {
+            return format!(
+                "Không thể kết nối tới {host} (hết thời gian chờ). Hãy kiểm tra VPN Tailscale trên điện thoại đã BẬT chưa và PC vẫn đang mở. ({detail})"
+            );
+        }
+        return format!("Kết nối tới {host} bị hết thời gian chờ (timeout). ({detail})");
+    }
+    if err.is_connect() {
+        if is_tailnet {
+            return format!(
+                "Không thể kết nối tới {host} qua Tailscale. Hãy mở app Tailscale trên điện thoại và bật VPN (Connected), hoặc bật Direct Network trên PC. ({detail})"
+            );
+        }
+        return format!("Không thể kết nối tới {host}. Kiểm tra máy chủ TailRemote trên PC và mạng Wi-Fi. ({detail})");
+    }
+    format!("request failed ({host}): {detail}")
+}
+
 /// HTTP/HTTPS signaling & REST proxy for TailRemote v2.3.0.
 ///
 /// Enforces `Origin: <scheme>://<host>[:port]` and `Referer: <origin>/` so
@@ -161,7 +200,7 @@ async fn api_request(
     header_map.insert(ORIGIN, origin_val);
     header_map.insert(REFERER, referer_val);
 
-    let mut request_builder = client.request(parsed_method, target_url).headers(header_map);
+    let mut request_builder = client.request(parsed_method, target_url.clone()).headers(header_map);
 
     if let Some(payload) = body {
         let raw_bytes = match payload {
@@ -183,7 +222,7 @@ async fn api_request(
     let response = request_builder
         .send()
         .await
-        .map_err(|e| format!("request failed: {e}"))?;
+        .map_err(|e| format_reqwest_error(&e, &target_url))?;
 
     let status = response.status().as_u16();
     let ok = response.status().is_success();
